@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Usage Stats — University Analytics</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --sidebar-bg: #1a2340; --sidebar-w: 220px; --accent: #3b5bdb; --bg: #f0f2f8; --card: #fff; --text: #1a2340; --muted: #6b7a99; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+    .sidebar { width: var(--sidebar-w); background: var(--sidebar-bg); color: #cdd8f0; display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 100; }
+    .sidebar-brand { padding: 1.4rem 1.2rem; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .sidebar-brand h2 { font-size: 0.95rem; font-weight: 700; color: #fff; }
+    .sidebar-brand p { font-size: 0.72rem; color: #8fa0c0; margin-top: 0.15rem; }
+    .sidebar nav { flex: 1; padding: 1rem 0; }
+    .sidebar nav a { display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 1.2rem; color: #9ab0d0; text-decoration: none; font-size: 0.88rem; border-left: 3px solid transparent; transition: all 0.2s; }
+    .sidebar nav a:hover, .sidebar nav a.active { color: #fff; background: rgba(255,255,255,0.08); border-left-color: var(--accent); }
+    .sidebar-footer { padding: 1rem 1.2rem; border-top: 1px solid rgba(255,255,255,0.08); }
+    .sidebar-footer button { background: none; border: 1px solid rgba(255,255,255,0.2); color: #cdd8f0; padding: 0.45rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.82rem; width: 100%; }
+    .main { margin-left: var(--sidebar-w); flex: 1; }
+    .topbar { background: var(--card); border-bottom: 1px solid #e2e5f0; padding: 0.9rem 1.5rem; position: sticky; top: 0; z-index: 50; }
+    .topbar h1 { font-size: 1.1rem; font-weight: 700; }
+    .content { padding: 1.5rem; }
+
+    /* Explanation box */
+    .info-card { background: #eff3ff; border: 1px solid #c5d0fa; border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1.5rem; font-size: 0.85rem; color: #3b4ea8; }
+    .info-card h3 { margin-bottom: 0.4rem; font-size: 0.9rem; }
+
+    /* Permission matrix */
+    .matrix-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .matrix-table th, .matrix-table td { padding: 0.6rem 0.9rem; border: 1px solid #dde1ee; text-align: left; }
+    .matrix-table th { background: #f0f2f8; font-weight: 700; color: var(--text); }
+    .matrix-table .yes { color: #2e7d32; font-weight: 700; }
+    .matrix-table .no { color: #c92a2a; }
+
+    /* API Key cards */
+    .key-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 1rem; margin-top: 1.5rem; }
+    .key-card { background: var(--card); border-radius: 10px; padding: 1.2rem; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .key-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 0.8rem; }
+    .key-name { font-weight: 700; font-size: 0.95rem; }
+    .key-status { padding: 0.2rem 0.6rem; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
+    .key-status.active { background: #d3f9d8; color: #1e5e1e; }
+    .key-status.revoked { background: #ffe3e3; color: #c92a2a; }
+    .key-meta { font-size: 0.78rem; color: var(--muted); line-height: 1.8; }
+    .scopes { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.5rem 0; }
+    .scope-tag { padding: 0.15rem 0.55rem; background: #e8ecff; color: #364fc7; border-radius: 99px; font-size: 0.72rem; font-weight: 600; }
+    .scope-tag.ar { background: #e6fcf5; color: #0b7a58; }
+    .scope-tag.analytics { background: #f3f0ff; color: #5f3dc4; }
+    .key-stats { display: flex; gap: 1rem; margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid #f0f2f8; }
+    .key-stat { text-align: center; }
+    .key-stat-num { font-size: 1.3rem; font-weight: 800; color: var(--text); }
+    .key-stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; }
+    .endpoints-list { margin-top: 0.8rem; }
+    .endpoints-list h4 { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
+    .ep-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; padding: 0.25rem 0; border-bottom: 1px solid #f5f5f5; }
+    .ep-path { font-family: monospace; color: #444; }
+    .ep-count { background: #f0f2f8; padding: 0.1rem 0.5rem; border-radius: 99px; font-size: 0.72rem; color: var(--muted); }
+    .recent-list { margin-top: 0.8rem; }
+    .recent-list h4 { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
+    .recent-item { font-size: 0.75rem; color: #555; padding: 0.2rem 0; border-bottom: 1px solid #f5f5f5; display: flex; justify-content: space-between; }
+    .loading { text-align: center; padding: 3rem; color: var(--muted); }
+
+    @media (max-width: 900px) { .sidebar { width: 60px; } .sidebar-brand p, .sidebar nav a span:last-child, .sidebar-footer { display: none; } .main { margin-left: 60px; } }
+  </style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <h2>&#127979; Uni Analytics</h2>
+    <p>Alumni Intelligence</p>
+  </div>
+  <nav>
+    <a href="/university/dashboard"><span>&#128200;</span> <span>Dashboard</span></a>
+    <a href="/university/alumni"><span>&#127891;</span> <span>Browse Alumni</span></a>
+    <a href="/university/usage" class="active"><span>&#128202;</span> <span>API Usage</span></a>
+    <a href="/api-docs" target="_blank"><span>&#128196;</span> <span>API Docs</span></a>
+  </nav>
+  <div class="sidebar-footer">
+    <button id="logoutBtn">&#x2192; Sign Out</button>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h1>&#128202; API Usage &amp; Key Statistics</h1>
+  </div>
+  <div class="content">
+
+    <!-- API Key Scoping explanation -->
+    <div class="info-card">
+      <h3>&#128273; API Key Permission Scoping</h3>
+      <p>Each client application has its own API key scoped to specific permissions. A compromised key from one client cannot access endpoints of another client. This prevents privilege escalation across the platform.</p>
+    </div>
+
+    <!-- Permission Matrix -->
+    <div style="background:var(--card);border-radius:10px;padding:1.2rem;box-shadow:0 1px 4px rgba(0,0,0,0.06);margin-bottom:1.5rem;">
+      <h3 style="font-size:0.95rem;margin-bottom:1rem;">Client Permission Matrix</h3>
+      <table class="matrix-table">
+        <thead>
+          <tr>
+            <th>Client Application</th>
+            <th>read:alumni</th>
+            <th>read:analytics</th>
+            <th>read:alumni_of_day</th>
+            <th>Cannot Access</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>&#127979; Analytics Dashboard</strong></td>
+            <td class="yes">&#10003; Yes</td>
+            <td class="yes">&#10003; Yes</td>
+            <td class="no">&#10007; No</td>
+            <td style="color:var(--muted);font-size:0.78rem;">AR app endpoints</td>
+          </tr>
+          <tr>
+            <td><strong>&#128241; Mobile AR App</strong></td>
+            <td class="no">&#10007; No</td>
+            <td class="no">&#10007; No</td>
+            <td class="yes">&#10003; Yes</td>
+            <td style="color:var(--muted);font-size:0.78rem;">Analytics &amp; alumni list</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- API Key Cards -->
+    <h2 style="font-size:1rem;margin-bottom:1rem;color:var(--text);">Active API Keys &amp; Usage</h2>
+    <div id="keyContainer"><div class="loading">Loading usage data…</div></div>
+    <div class="key-grid" id="keyGrid" style="display:none;"></div>
+
+  </div>
+</div>
+
+<script>
+const TOKEN = localStorage.getItem('alumni_token');
+if (!TOKEN) window.location.href = '/university/login';
+try {
+  const p = JSON.parse(atob(TOKEN.split('.')[1]));
+  if (!['university_staff','admin','developer'].includes(p.role)) window.location.href = '/university/login';
+} catch { window.location.href = '/university/login'; }
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN } }).catch(()=>{});
+  localStorage.removeItem('alumni_token'); localStorage.removeItem('university_session');
+  window.location.href = '/university/login';
+});
+
+function formatDate(d) {
+  if (!d) return '—';
+  return new Date(d).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+function scopeColor(s) {
+  if (s.includes('analytics')) return 'analytics';
+  if (s.includes('alumni_of_day')) return 'ar';
+  return '';
+}
+
+async function loadUsage() {
+  try {
+    const res = await fetch('/api/analytics/usage-stats', { headers: { Authorization: 'Bearer ' + TOKEN } });
+    const { data } = await res.json();
+
+    document.getElementById('keyContainer').style.display = 'none';
+    const grid = document.getElementById('keyGrid');
+    grid.style.display = 'grid';
+
+    if (!data.length) {
+      grid.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--muted)">No API keys found. Generate keys via the developer portal.</div>';
+      return;
+    }
+
+    data.forEach(key => {
+      const scopeTags = (key.scopes || []).map(s => `<span class="scope-tag ${scopeColor(s)}">${s}</span>`).join('');
+      const endpointsHtml = (key.topEndpoints || []).map(e =>
+        `<div class="ep-row"><span class="ep-path">${e.endpoint}</span><span class="ep-count">${e.count} req</span></div>`
+      ).join('') || '<div style="font-size:0.8rem;color:var(--muted)">No requests yet</div>';
+      const recentHtml = (key.recentActivity || []).map(r =>
+        `<div class="recent-item"><span>${r.method} ${r.endpoint}</span><span>${formatDate(r.timestamp)}</span></div>`
+      ).join('') || '<div style="font-size:0.78rem;color:var(--muted)">No activity yet</div>';
+
+      const card = document.createElement('div');
+      card.className = 'key-card';
+      card.innerHTML = `
+        <div class="key-header">
+          <div>
+            <div class="key-name">&#128273; ${key.keyName}</div>
+            <div class="key-meta">Created: ${formatDate(key.createdAt)}</div>
+          </div>
+          <span class="key-status ${key.isActive ? 'active' : 'revoked'}">${key.isActive ? 'Active' : 'Revoked'}</span>
+        </div>
+        <div class="scopes">${scopeTags}</div>
+        <div class="key-meta">Last used: ${formatDate(key.lastUsed)}</div>
+        <div class="key-stats">
+          <div class="key-stat">
+            <div class="key-stat-num">${key.totalRequests.toLocaleString()}</div>
+            <div class="key-stat-label">Total Requests</div>
+          </div>
+          <div class="key-stat" style="flex:1">
+            <div style="font-size:0.75rem;color:var(--muted)">ID: <code style="font-size:0.7rem">${String(key.keyId).slice(-8)}…</code></div>
+          </div>
+        </div>
+        <div class="endpoints-list">
+          <h4>Top Endpoints</h4>
+          ${endpointsHtml}
+        </div>
+        <div class="recent-list">
+          <h4>Recent Activity</h4>
+          ${recentHtml}
+        </div>`;
+      grid.appendChild(card);
+    });
+  } catch(e) {
+    document.getElementById('keyContainer').innerHTML = '<div style="color:#c92a2a;padding:1rem">Failed to load usage statistics. Please ensure you have the correct permissions.</div>';
+  }
+}
+
+loadUsage();
+</script>
+</body>
+</html>

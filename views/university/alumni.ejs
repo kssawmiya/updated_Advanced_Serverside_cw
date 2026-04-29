@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Browse Alumni — University Analytics</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --navy: #0f1729; --sidebar-bg: #1a2340; --sidebar-w: 220px; --accent: #3b5bdb; --bg: #f0f2f8; --card: #fff; --text: #1a2340; --muted: #6b7a99; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+    .sidebar { width: var(--sidebar-w); background: var(--sidebar-bg); color: #cdd8f0; display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 100; }
+    .sidebar-brand { padding: 1.4rem 1.2rem; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .sidebar-brand h2 { font-size: 0.95rem; font-weight: 700; color: #fff; }
+    .sidebar-brand p { font-size: 0.72rem; color: #8fa0c0; margin-top: 0.15rem; }
+    .sidebar nav { flex: 1; padding: 1rem 0; }
+    .sidebar nav a { display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 1.2rem; color: #9ab0d0; text-decoration: none; font-size: 0.88rem; border-left: 3px solid transparent; transition: all 0.2s; }
+    .sidebar nav a:hover, .sidebar nav a.active { color: #fff; background: rgba(255,255,255,0.08); border-left-color: var(--accent); }
+    .sidebar-footer { padding: 1rem 1.2rem; border-top: 1px solid rgba(255,255,255,0.08); }
+    .sidebar-footer button { background: none; border: 1px solid rgba(255,255,255,0.2); color: #cdd8f0; padding: 0.45rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.82rem; width: 100%; }
+    .main { margin-left: var(--sidebar-w); flex: 1; }
+    .topbar { background: var(--card); border-bottom: 1px solid #e2e5f0; padding: 0.9rem 1.5rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
+    .topbar h1 { font-size: 1.1rem; font-weight: 700; }
+    .content { padding: 1.5rem; }
+    .filter-bar { background: var(--card); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1.2rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .filter-bar label { font-size: 0.82rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .filter-bar select, .filter-bar input[type=text] { padding: 0.45rem 0.8rem; border: 1.5px solid #dde1ee; border-radius: 6px; font-size: 0.88rem; background: #f8f9fc; }
+    .filter-bar select:focus, .filter-bar input:focus { outline: none; border-color: var(--accent); }
+    .btn { padding: 0.45rem 1rem; border: none; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #2f4ac7; }
+    .btn-secondary { background: #e8ecff; color: var(--accent); }
+    .btn-green { background: #d3f9d8; color: #1e5e1e; }
+
+    /* Stats bar */
+    .stats-bar { color: var(--muted); font-size: 0.85rem; margin-bottom: 1rem; }
+    .stats-bar strong { color: var(--text); }
+
+    /* Alumni cards grid */
+    .alumni-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+    .alumni-card { background: var(--card); border-radius: 10px; padding: 1.2rem; box-shadow: 0 1px 4px rgba(0,0,0,0.06); transition: box-shadow 0.2s; }
+    .alumni-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.12); }
+    .alumni-header { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.8rem; }
+    .avatar { width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #7048e8); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: #fff; font-weight: 700; flex-shrink: 0; }
+    .alumni-name { font-weight: 700; font-size: 1rem; color: var(--text); }
+    .alumni-prog { font-size: 0.78rem; color: var(--muted); margin-top: 0.1rem; }
+    .alumni-body { font-size: 0.82rem; color: #444; line-height: 1.5; margin-bottom: 0.8rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .meta-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.7rem; }
+    .tag { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.15rem 0.55rem; border-radius: 99px; font-size: 0.72rem; font-weight: 600; }
+    .tag-sector { background: #e8ecff; color: #364fc7; }
+    .tag-location { background: #e6fcf5; color: #0b7a58; }
+    .tag-year { background: #fff3bf; color: #7a5800; }
+    .certs-row { font-size: 0.75rem; color: var(--muted); margin-top: 0.4rem; }
+    .cert-badge { display: inline-block; padding: 0.1rem 0.4rem; background: #f0f2f8; border-radius: 4px; margin: 0.15rem; color: #555; }
+    .alumni-card-footer { margin-top: 0.7rem; border-top: 1px solid #f0f2f8; padding-top: 0.6rem; display: flex; justify-content: space-between; align-items: center; }
+    .linkedin-link { font-size: 0.78rem; color: var(--accent); text-decoration: none; }
+    .linkedin-link:hover { text-decoration: underline; }
+    .emp-info { font-size: 0.75rem; color: var(--muted); }
+
+    /* Pagination */
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 0.5rem; margin-top: 1.5rem; flex-wrap: wrap; }
+    .page-btn { padding: 0.4rem 0.8rem; border: 1.5px solid #dde1ee; border-radius: 6px; background: var(--card); cursor: pointer; font-size: 0.85rem; color: var(--text); }
+    .page-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .page-btn:hover:not(.active) { background: #f0f2f8; }
+    .page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .loading { text-align: center; padding: 3rem; color: var(--muted); }
+    .empty { text-align: center; padding: 3rem; color: var(--muted); font-size: 0.9rem; }
+
+    @media (max-width: 900px) { .sidebar { width: 60px; } .sidebar-brand p, .sidebar nav a span:last-child, .sidebar-footer { display: none; } .main { margin-left: 60px; } }
+  </style>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <h2>&#127979; Uni Analytics</h2>
+    <p>Alumni Intelligence</p>
+  </div>
+  <nav>
+    <a href="/university/dashboard"><span>&#128200;</span> <span>Dashboard</span></a>
+    <a href="/university/alumni" class="active"><span>&#127891;</span> <span>Browse Alumni</span></a>
+    <a href="/university/usage"><span>&#128202;</span> <span>API Usage</span></a>
+    <a href="/api-docs" target="_blank"><span>&#128196;</span> <span>API Docs</span></a>
+  </nav>
+  <div class="sidebar-footer">
+    <button id="logoutBtn">&#x2192; Sign Out</button>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h1>&#127891; Browse Alumni</h1>
+    <div style="display:flex;gap:0.5rem">
+      <button class="btn btn-green" onclick="exportCsv()">&#8659; Export CSV</button>
+    </div>
+  </div>
+  <div class="content">
+    <div class="filter-bar">
+      <label>Programme:</label>
+      <select id="programmeFilter"><option value="">All Programmes</option></select>
+      <label>Grad Year:</label>
+      <select id="yearFilter">
+        <option value="">All Years</option>
+        <% for (let y = new Date().getFullYear(); y >= 2015; y--) { %>
+          <option value="<%= y %>"><%= y %></option>
+        <% } %>
+      </select>
+      <label>Sector:</label>
+      <input type="text" id="sectorFilter" placeholder="e.g. Technology" style="width:140px" />
+      <button class="btn btn-primary" onclick="loadPage(1)">&#128269; Search</button>
+      <button class="btn btn-secondary" onclick="clearFilters()">&#10005; Clear</button>
+    </div>
+    <div class="stats-bar" id="statsBar">&nbsp;</div>
+    <div id="alumniContainer"><div class="loading">Loading alumni…</div></div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<script>
+const TOKEN = localStorage.getItem('alumni_token');
+if (!TOKEN) window.location.href = '/university/login';
+try {
+  const p = JSON.parse(atob(TOKEN.split('.')[1]));
+  if (!['university_staff','admin','developer'].includes(p.role)) window.location.href = '/university/login';
+} catch { window.location.href = '/university/login'; }
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN } }).catch(()=>{});
+  localStorage.removeItem('alumni_token'); localStorage.removeItem('university_session');
+  window.location.href = '/university/login';
+});
+
+let currentPage = 1;
+
+function buildParams(page = 1) {
+  const params = new URLSearchParams();
+  const prog = document.getElementById('programmeFilter').value;
+  const year = document.getElementById('yearFilter').value;
+  const sector = document.getElementById('sectorFilter').value.trim();
+  if (prog) params.set('programme', prog);
+  if (year) params.set('graduationYear', year);
+  if (sector) params.set('sector', sector);
+  params.set('page', page);
+  params.set('limit', 12);
+  return params.toString();
+}
+
+function clearFilters() {
+  document.getElementById('programmeFilter').value = '';
+  document.getElementById('yearFilter').value = '';
+  document.getElementById('sectorFilter').value = '';
+  loadPage(1);
+}
+
+function exportCsv() {
+  const params = new URLSearchParams();
+  const prog = document.getElementById('programmeFilter').value;
+  const year = document.getElementById('yearFilter').value;
+  const sector = document.getElementById('sectorFilter').value.trim();
+  if (prog) params.set('programme', prog);
+  if (year) params.set('graduationYear', year);
+  if (sector) params.set('sector', sector);
+  fetch('/api/analytics/export/csv?' + params.toString(), { headers: { Authorization: 'Bearer ' + TOKEN } })
+    .then(r => r.blob())
+    .then(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'alumni-export.csv';
+      a.click();
+    });
+}
+
+function getInitials(name) {
+  if (!name) return '?';
+  return name.split(' ').slice(0,2).map(w => w[0]).join('').toUpperCase();
+}
+
+function renderAlumni(alumni) {
+  if (!alumni.length) {
+    document.getElementById('alumniContainer').innerHTML = '<div class="empty">No alumni match your current filters.</div>';
+    return;
+  }
+  const grid = document.createElement('div');
+  grid.className = 'alumni-grid';
+  alumni.forEach(a => {
+    const currentJob = (a.employmentHistory || []).find(e => !e.endDate) || (a.employmentHistory || [])[0];
+    const certs = (a.certifications || []).slice(0, 4).map(c => `<span class="cert-badge">${c.title || ''}</span>`).join('');
+    const moreCerts = (a.certifications || []).length > 4 ? `<span class="cert-badge">+${a.certifications.length - 4} more</span>` : '';
+
+    grid.innerHTML += `
+      <div class="alumni-card">
+        <div class="alumni-header">
+          <div class="avatar">${getInitials(a.fullName)}</div>
+          <div>
+            <div class="alumni-name">${a.fullName || '—'}</div>
+            <div class="alumni-prog">${a.programme ? a.programme + (a.graduationYear ? ' · ' + a.graduationYear : '') : (a.graduationYear || '')}</div>
+          </div>
+        </div>
+        ${a.bio ? `<div class="alumni-body">${a.bio}</div>` : ''}
+        <div class="meta-tags">
+          ${a.industrySector ? `<span class="tag tag-sector">&#128084; ${a.industrySector}</span>` : ''}
+          ${a.currentLocation ? `<span class="tag tag-location">&#127760; ${a.currentLocation}</span>` : ''}
+          ${a.graduationYear ? `<span class="tag tag-year">&#127891; ${a.graduationYear}</span>` : ''}
+        </div>
+        ${certs ? `<div class="certs-row">&#127941; ${certs}${moreCerts}</div>` : ''}
+        <div class="alumni-card-footer">
+          <div class="emp-info">${currentJob ? ('&#128188; ' + [currentJob.role, currentJob.company].filter(Boolean).join(' @ ')) : ''}</div>
+          ${a.linkedinUrl ? `<a class="linkedin-link" href="${a.linkedinUrl}" target="_blank" rel="noopener">LinkedIn &#8599;</a>` : ''}
+        </div>
+      </div>`;
+  });
+  document.getElementById('alumniContainer').innerHTML = '';
+  document.getElementById('alumniContainer').appendChild(grid);
+}
+
+function renderPagination(pagination) {
+  const { page, pages, total } = pagination;
+  const el = document.getElementById('pagination');
+  el.innerHTML = '';
+  if (pages <= 1) return;
+  const prev = document.createElement('button');
+  prev.className = 'page-btn';
+  prev.textContent = '‹ Prev';
+  prev.disabled = page <= 1;
+  prev.onclick = () => loadPage(page - 1);
+  el.appendChild(prev);
+  for (let p = Math.max(1, page - 2); p <= Math.min(pages, page + 2); p++) {
+    const btn = document.createElement('button');
+    btn.className = 'page-btn' + (p === page ? ' active' : '');
+    btn.textContent = p;
+    btn.onclick = () => loadPage(p);
+    el.appendChild(btn);
+  }
+  const next = document.createElement('button');
+  next.className = 'page-btn';
+  next.textContent = 'Next ›';
+  next.disabled = page >= pages;
+  next.onclick = () => loadPage(page + 1);
+  el.appendChild(next);
+}
+
+async function loadPage(page = 1) {
+  currentPage = page;
+  document.getElementById('alumniContainer').innerHTML = '<div class="loading">Loading…</div>';
+  document.getElementById('pagination').innerHTML = '';
+  try {
+    const res = await fetch('/api/analytics/alumni?' + buildParams(page), { headers: { Authorization: 'Bearer ' + TOKEN } });
+    const { data, pagination } = await res.json();
+    document.getElementById('statsBar').innerHTML = `Showing <strong>${data.length}</strong> of <strong>${pagination.total}</strong> alumni (page ${pagination.page}/${pagination.pages})`;
+    renderAlumni(data);
+    renderPagination(pagination);
+  } catch(e) {
+    document.getElementById('alumniContainer').innerHTML = '<div class="empty">Failed to load alumni. Please try again.</div>';
+  }
+}
+
+async function loadProgrammes() {
+  try {
+    const { data } = await fetch('/api/analytics/programmes', { headers: { Authorization: 'Bearer ' + TOKEN } }).then(r=>r.json());
+    const sel = document.getElementById('programmeFilter');
+    data.forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p; sel.appendChild(o); });
+  } catch {}
+}
+
+(async () => { await loadProgrammes(); await loadPage(1); })();
+</script>
+</body>
+</html>

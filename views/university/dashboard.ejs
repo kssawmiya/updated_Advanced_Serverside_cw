@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analytics Dashboard — University Intelligence</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --navy: #0f1729; --sidebar-bg: #1a2340; --sidebar-w: 220px;
+      --accent: #3b5bdb; --accent2: #7048e8; --bg: #f0f2f8;
+      --card: #fff; --text: #1a2340; --muted: #6b7a99;
+    }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+
+    /* ── Sidebar ── */
+    .sidebar { width: var(--sidebar-w); background: var(--sidebar-bg); color: #cdd8f0; display: flex; flex-direction: column; position: fixed; top: 0; left: 0; height: 100vh; z-index: 100; }
+    .sidebar-brand { padding: 1.4rem 1.2rem; border-bottom: 1px solid rgba(255,255,255,0.08); }
+    .sidebar-brand h2 { font-size: 0.95rem; font-weight: 700; color: #fff; }
+    .sidebar-brand p { font-size: 0.72rem; color: #8fa0c0; margin-top: 0.15rem; }
+    .sidebar nav { flex: 1; padding: 1rem 0; }
+    .sidebar nav a { display: flex; align-items: center; gap: 0.6rem; padding: 0.65rem 1.2rem; color: #9ab0d0; text-decoration: none; font-size: 0.88rem; border-left: 3px solid transparent; transition: all 0.2s; }
+    .sidebar nav a:hover, .sidebar nav a.active { color: #fff; background: rgba(255,255,255,0.08); border-left-color: var(--accent); }
+    .sidebar-footer { padding: 1rem 1.2rem; border-top: 1px solid rgba(255,255,255,0.08); }
+    .sidebar-footer button { background: none; border: 1px solid rgba(255,255,255,0.2); color: #cdd8f0; padding: 0.45rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.82rem; width: 100%; }
+    .sidebar-footer button:hover { background: rgba(255,255,255,0.1); }
+
+    /* ── Main ── */
+    .main { margin-left: var(--sidebar-w); flex: 1; display: flex; flex-direction: column; min-height: 100vh; }
+    .topbar { background: var(--card); border-bottom: 1px solid #e2e5f0; padding: 0.9rem 1.5rem; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 50; }
+    .topbar h1 { font-size: 1.1rem; font-weight: 700; color: var(--text); }
+    .topbar .user-info { font-size: 0.82rem; color: var(--muted); }
+    .content { padding: 1.5rem; flex: 1; }
+
+    /* ── Filters ── */
+    .filter-bar { background: var(--card); border-radius: 10px; padding: 1rem 1.2rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .filter-bar label { font-size: 0.82rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .filter-bar select, .filter-bar input { padding: 0.45rem 0.8rem; border: 1.5px solid #dde1ee; border-radius: 6px; font-size: 0.88rem; background: #f8f9fc; min-width: 160px; }
+    .filter-bar select:focus, .filter-bar input:focus { outline: none; border-color: var(--accent); }
+    .btn { padding: 0.45rem 1rem; border: none; border-radius: 6px; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: #2f4ac7; }
+    .btn-secondary { background: #e8ecff; color: var(--accent); }
+    .btn-secondary:hover { background: #d4daff; }
+    .btn-green { background: #d3f9d8; color: #1e5e1e; }
+    .btn-green:hover { background: #b8f0be; }
+    .filter-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    /* ── KPI Cards ── */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .kpi-card { background: var(--card); border-radius: 10px; padding: 1.2rem 1.2rem 1rem; box-shadow: 0 1px 4px rgba(0,0,0,0.06); border-top: 3px solid var(--accent); }
+    .kpi-card.green { border-top-color: #2e7d32; }
+    .kpi-card.purple { border-top-color: #7048e8; }
+    .kpi-card.orange { border-top-color: #e67700; }
+    .kpi-card.teal { border-top-color: #0ca678; }
+    .kpi-num { font-size: 2rem; font-weight: 800; color: var(--text); line-height: 1; }
+    .kpi-label { font-size: 0.78rem; color: var(--muted); margin-top: 0.3rem; text-transform: uppercase; letter-spacing: 0.05em; }
+
+    /* ── Charts Grid ── */
+    .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.2rem; }
+    .chart-card { background: var(--card); border-radius: 10px; padding: 1.2rem; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .chart-card.wide { grid-column: span 2; }
+    .chart-card h3 { font-size: 0.9rem; font-weight: 700; color: var(--text); margin-bottom: 0.3rem; }
+    .chart-card .chart-sub { font-size: 0.75rem; color: var(--muted); margin-bottom: 1rem; }
+    .chart-wrap { position: relative; }
+    .chart-legend { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.75rem; }
+    .legend-item { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: var(--muted); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .download-btn { float: right; padding: 0.2rem 0.6rem; font-size: 0.72rem; background: #f0f2f8; border: 1px solid #dde1ee; border-radius: 5px; cursor: pointer; color: var(--muted); }
+    .download-btn:hover { background: #e2e5f0; }
+
+    /* Loading & empty states */
+    .loading { text-align: center; padding: 2rem; color: var(--muted); font-size: 0.85rem; }
+    .empty { text-align: center; padding: 1.5rem; color: var(--muted); font-size: 0.82rem; }
+
+    /* Severity badges for skills gap */
+    .badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 99px; font-size: 0.72rem; font-weight: 700; }
+    .badge-critical { background: #ffe3e3; color: #c92a2a; }
+    .badge-significant { background: #fff3cd; color: #856404; }
+    .badge-emerging { background: #d3f9d8; color: #2e7d32; }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .sidebar { width: 60px; }
+      .sidebar-brand p, .sidebar nav a span, .sidebar-footer { display: none; }
+      .main { margin-left: 60px; }
+      .charts-grid { grid-template-columns: 1fr; }
+      .chart-card.wide { grid-column: span 1; }
+    }
+    @media print {
+      .sidebar, .filter-bar, .topbar { display: none !important; }
+      .main { margin-left: 0; }
+      .chart-card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Sidebar ────────────────────────────────────────────────────────── -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <h2>&#127979; Uni Analytics</h2>
+    <p>Alumni Intelligence</p>
+  </div>
+  <nav>
+    <a href="/university/dashboard" class="active"><span>&#128200;</span> <span>Dashboard</span></a>
+    <a href="/university/alumni"><span>&#127891;</span> <span>Browse Alumni</span></a>
+    <a href="/university/usage"><span>&#128202;</span> <span>API Usage</span></a>
+    <a href="/api-docs" target="_blank"><span>&#128196;</span> <span>API Docs</span></a>
+  </nav>
+  <div class="sidebar-footer">
+    <button id="logoutBtn">&#x2192; Sign Out</button>
+  </div>
+</aside>
+
+<!-- ── Main Content ───────────────────────────────────────────────────── -->
+<div class="main">
+  <div class="topbar">
+    <h1>Analytics Dashboard</h1>
+    <div class="user-info" id="userInfo">Loading…</div>
+  </div>
+
+  <div class="content">
+
+    <!-- Filters -->
+    <div class="filter-bar">
+      <label>Programme:</label>
+      <select id="programmeFilter"><option value="">All Programmes</option></select>
+      <label>Year:</label>
+      <select id="yearFilter">
+        <option value="">All Years</option>
+        <% for (let y = new Date().getFullYear(); y >= 2015; y--) { %>
+          <option value="<%= y %>"><%= y %></option>
+        <% } %>
+      </select>
+      <div class="filter-actions">
+        <button class="btn btn-primary" onclick="applyFilters()">&#128269; Apply</button>
+        <button class="btn btn-secondary" onclick="clearFilters()">&#10005; Clear</button>
+        <button class="btn btn-green" onclick="exportCsv()">&#8659; CSV</button>
+        <button class="btn btn-green" onclick="exportPdf()">&#128196; PDF Report</button>
+        <button class="btn btn-secondary" onclick="saveFilterPreset()">&#128190; Save Preset</button>
+        <button class="btn btn-secondary" onclick="loadFilterPreset()">&#128194; Load Preset</button>
+      </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-num" id="kpiAlumni">—</div><div class="kpi-label">Total Alumni</div></div>
+      <div class="kpi-card green"><div class="kpi-num" id="kpiCerts">—</div><div class="kpi-label">Certifications Gained</div></div>
+      <div class="kpi-card purple"><div class="kpi-num" id="kpiCourses">—</div><div class="kpi-label">Courses Completed</div></div>
+      <div class="kpi-card orange"><div class="kpi-num" id="kpiEmployers">—</div><div class="kpi-label">Employment Records</div></div>
+      <div class="kpi-card teal"><div class="kpi-num" id="kpiLicences">—</div><div class="kpi-label">Professional Licences</div></div>
+    </div>
+
+    <!-- Charts Grid -->
+    <div class="charts-grid">
+
+      <!-- Chart 1: Skills Gap (horizontal bar) -->
+      <div class="chart-card">
+        <button class="download-btn" onclick="downloadChart('skillsGapChart','skills-gap')">&#8659; PNG</button>
+        <h3>&#128270; Curriculum Skills Gap</h3>
+        <p class="chart-sub">Top certifications alumni independently acquired after graduation</p>
+        <div class="chart-wrap"><canvas id="skillsGapChart" height="280"></canvas></div>
+        <div class="chart-legend">
+          <span class="legend-item"><span class="legend-dot" style="background:#c92a2a"></span><span class="badge badge-critical">Critical (&ge;5 alumni)</span></span>
+          <span class="legend-item"><span class="legend-dot" style="background:#e67700"></span><span class="badge badge-significant">Significant (&ge;3)</span></span>
+          <span class="legend-item"><span class="legend-dot" style="background:#2e7d32"></span><span class="badge badge-emerging">Emerging (&ge;1)</span></span>
+        </div>
+      </div>
+
+      <!-- Chart 2: Employment by Sector (doughnut) -->
+      <div class="chart-card">
+        <button class="download-btn" onclick="downloadChart('sectorsChart','sectors')">&#8659; PNG</button>
+        <h3>&#127968; Employment by Industry Sector</h3>
+        <p class="chart-sub">Distribution of alumni across industry sectors</p>
+        <div class="chart-wrap"><canvas id="sectorsChart" height="280"></canvas></div>
+      </div>
+
+      <!-- Chart 3: Most Common Job Titles (bar) -->
+      <div class="chart-card">
+        <button class="download-btn" onclick="downloadChart('jobTitlesChart','job-titles')">&#8659; PNG</button>
+        <h3>&#128084; Most Common Job Titles</h3>
+        <p class="chart-sub">Roles most frequently held by alumni</p>
+        <div class="chart-wrap"><canvas id="jobTitlesChart" height="260"></canvas></div>
+      </div>
+
+      <!-- Chart 4: Top Employers (bar) -->
+      <div class="chart-card">
+        <button class="download-btn" onclick="downloadChart('employersChart','employers')">&#8659; PNG</button>
+        <h3>&#127970; Top Employers</h3>
+        <p class="chart-sub">Companies hiring the most alumni</p>
+        <div class="chart-wrap"><canvas id="employersChart" height="260"></canvas></div>
+      </div>
+
+      <!-- Chart 5: Certification Trends (line) — full width -->
+      <div class="chart-card wide">
+        <button class="download-btn" onclick="downloadChart('trendsChart','cert-trends')">&#8659; PNG</button>
+        <h3>&#128200; Certification Growth Trend</h3>
+        <p class="chart-sub">Monthly certifications earned by alumni over the past 24 months — shows accelerating post-graduation upskilling</p>
+        <div class="chart-wrap"><canvas id="trendsChart" height="130"></canvas></div>
+      </div>
+
+      <!-- Chart 6: Geographic Distribution (bar) -->
+      <div class="chart-card">
+        <button class="download-btn" onclick="downloadChart('geoChart','geographic')">&#8659; PNG</button>
+        <h3>&#127760; Geographic Distribution</h3>
+        <p class="chart-sub">Where alumni are currently located</p>
+        <div class="chart-wrap"><canvas id="geoChart" height="280"></canvas></div>
+      </div>
+
+      <!-- Chart 7: Course Providers (radar) -->
+      <div class="chart-card">
+        <button class="download-btn" onclick="downloadChart('coursesChart','course-providers')">&#8659; PNG</button>
+        <h3>&#127979; Post-Grad Learning Platforms</h3>
+        <p class="chart-sub">Course providers alumni turn to after graduation (radar = relative popularity)</p>
+        <div class="chart-wrap"><canvas id="coursesChart" height="280"></canvas></div>
+      </div>
+
+      <!-- Chart 8: Graduation Year (bar) -->
+      <div class="chart-card">
+        <button class="download-btn" onclick="downloadChart('gradYearsChart','grad-years')">&#8659; PNG</button>
+        <h3>&#127891; Alumni by Graduation Year</h3>
+        <p class="chart-sub">Number of registered alumni from each graduation cohort</p>
+        <div class="chart-wrap"><canvas id="gradYearsChart" height="280"></canvas></div>
+      </div>
+
+      <!-- Chart 9: Programme Distribution (pie) -->
+      <div class="chart-card">
+        <button class="download-btn" onclick="downloadChart('programmeChart','programmes')">&#8659; PNG</button>
+        <h3>&#128218; Programme Distribution</h3>
+        <p class="chart-sub">Alumni count by degree programme — shows which courses produce the most graduates</p>
+        <div class="chart-wrap"><canvas id="programmeChart" height="280"></canvas></div>
+      </div>
+
+    </div><!-- /charts-grid -->
+  </div><!-- /content -->
+</div><!-- /main -->
+
+<script>
+// ─── Auth Guard ────────────────────────────────────────────────────────────────
+const TOKEN = localStorage.getItem('alumni_token');
+if (!TOKEN) { window.location.href = '/university/login'; }
+try {
+  const payload = JSON.parse(atob(TOKEN.split('.')[1]));
+  if (!['university_staff','admin','developer'].includes(payload.role)) {
+    window.location.href = '/university/login';
+  }
+  document.getElementById('userInfo').textContent = payload.email + ' (' + payload.role + ')';
+} catch(e) { window.location.href = '/university/login'; }
+
+document.getElementById('logoutBtn').addEventListener('click', async () => {
+  await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN } }).catch(()=>{});
+  localStorage.removeItem('alumni_token');
+  localStorage.removeItem('university_session');
+  window.location.href = '/university/login';
+});
+
+// ─── Chart colour palettes ─────────────────────────────────────────────────────
+const PALETTE = ['#3b5bdb','#7048e8','#0ca678','#e67700','#c92a2a','#1098ad','#a61e4d','#2b8a3e','#5c7cfa','#f59f00','#364fc7','#862e9c'];
+const PALETTE_ALPHA = (alpha) => PALETTE.map(c => c + Math.round(alpha*255).toString(16).padStart(2,'0'));
+
+function randomColor(i) { return PALETTE[i % PALETTE.length]; }
+
+// ─── Chart instances store ─────────────────────────────────────────────────────
+const charts = {};
+
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+// ─── Download chart as PNG ─────────────────────────────────────────────────────
+function downloadChart(canvasId, name) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = name + '-' + new Date().toISOString().slice(0,10) + '.png';
+  a.click();
+}
+
+// ─── Export PDF Report ────────────────────────────────────────────────────────
+async function exportPdf() {
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  const pageW = pdf.internal.pageSize.getWidth();
+  let y = 15;
+
+  // Title
+  pdf.setFontSize(18);
+  pdf.setTextColor(31, 56, 100);
+  pdf.text('University Analytics Report', pageW / 2, y, { align: 'center' });
+  y += 8;
+  pdf.setFontSize(10);
+  pdf.setTextColor(100);
+  const prog = document.getElementById('programmeFilter').value || 'All Programmes';
+  const yr = document.getElementById('yearFilter').value || 'All Years';
+  pdf.text(`Filters: ${prog} | ${yr}  —  Generated: ${new Date().toLocaleDateString('en-GB')}`, pageW / 2, y, { align: 'center' });
+  y += 10;
+
+  // KPI summary
+  pdf.setFontSize(12);
+  pdf.setTextColor(0);
+  pdf.text('Key Performance Indicators', 14, y); y += 6;
+  pdf.setFontSize(10);
+  const kpis = [
+    'Total Alumni: ' + (document.getElementById('kpiAlumni').textContent || '—'),
+    'Certifications: ' + (document.getElementById('kpiCerts').textContent || '—'),
+    'Courses: ' + (document.getElementById('kpiCourses').textContent || '—'),
+    'Employment Records: ' + (document.getElementById('kpiEmployers').textContent || '—'),
+    'Professional Licences: ' + (document.getElementById('kpiLicences').textContent || '—'),
+  ];
+  kpis.forEach(k => { pdf.text('  • ' + k, 16, y); y += 5; });
+  y += 5;
+
+  // Capture each chart as image and add to PDF
+  const chartIds = [
+    { id: 'skillsGapChart', title: 'Curriculum Skills Gap' },
+    { id: 'sectorsChart', title: 'Employment by Industry Sector' },
+    { id: 'jobTitlesChart', title: 'Most Common Job Titles' },
+    { id: 'employersChart', title: 'Top Employers' },
+    { id: 'trendsChart', title: 'Certification Growth Trend' },
+    { id: 'geoChart', title: 'Geographic Distribution' },
+    { id: 'coursesChart', title: 'Post-Grad Learning Platforms' },
+    { id: 'gradYearsChart', title: 'Alumni by Graduation Year' },
+    { id: 'programmeChart', title: 'Programme Distribution' },
+  ];
+
+  for (const { id, title } of chartIds) {
+    const canvas = document.getElementById(id);
+    if (!canvas) continue;
+    const imgData = canvas.toDataURL('image/png');
+    const imgW = pageW - 28;
+    const ratio = canvas.height / canvas.width;
+    const imgH = imgW * ratio;
+    if (y + imgH + 12 > 280) { pdf.addPage(); y = 15; }
+    pdf.setFontSize(11);
+    pdf.setTextColor(31, 56, 100);
+    pdf.text(title, 14, y); y += 5;
+    pdf.addImage(imgData, 'PNG', 14, y, imgW, imgH);
+    y += imgH + 8;
+  }
+
+  pdf.save('analytics-report-' + new Date().toISOString().slice(0,10) + '.pdf');
+}
+
+// ─── Filter Presets ──────────────────────────────────────────────────────────
+function saveFilterPreset() {
+  const name = prompt('Enter a name for this filter preset:');
+  if (!name) return;
+  const presets = JSON.parse(localStorage.getItem('analytics_filter_presets') || '{}');
+  presets[name] = {
+    programme: document.getElementById('programmeFilter').value,
+    year: document.getElementById('yearFilter').value,
+  };
+  localStorage.setItem('analytics_filter_presets', JSON.stringify(presets));
+  alert('Preset "' + name + '" saved!');
+}
+
+function loadFilterPreset() {
+  const presets = JSON.parse(localStorage.getItem('analytics_filter_presets') || '{}');
+  const names = Object.keys(presets);
+  if (!names.length) { alert('No saved presets. Use "Save Preset" first.'); return; }
+  const name = prompt('Available presets:\n• ' + names.join('\n• ') + '\n\nEnter preset name to load:');
+  if (!name || !presets[name]) { if (name) alert('Preset not found.'); return; }
+  document.getElementById('programmeFilter').value = presets[name].programme || '';
+  document.getElementById('yearFilter').value = presets[name].year || '';
+  loadDashboard();
+}
+
+// ─── Export CSV ────────────────────────────────────────────────────────────────
+function exportCsv() {
+  const params = buildParams();
+  const url = '/api/analytics/export/csv?' + params;
+  const a = document.createElement('a');
+  a.href = url;
+  // Pass token via query param workaround: use fetch + blob
+  fetch(url, { headers: { Authorization: 'Bearer ' + TOKEN } })
+    .then(r => r.blob())
+    .then(blob => {
+      a.href = URL.createObjectURL(blob);
+      a.download = 'alumni-export.csv';
+      a.click();
+    });
+}
+
+// ─── Filters ──────────────────────────────────────────────────────────────────
+function buildParams() {
+  const params = new URLSearchParams();
+  const prog = document.getElementById('programmeFilter').value;
+  const year = document.getElementById('yearFilter').value;
+  if (prog) params.set('programme', prog);
+  if (year) params.set('graduationYear', year);
+  return params.toString();
+}
+
+function applyFilters() { loadDashboard(); }
+function clearFilters() {
+  document.getElementById('programmeFilter').value = '';
+  document.getElementById('yearFilter').value = '';
+  loadDashboard();
+}
+
+// ─── API fetch helper ──────────────────────────────────────────────────────────
+async function apiFetch(path) {
+  const params = buildParams();
+  const url = path + (params ? '?' + params : '');
+  const res = await fetch(url, { headers: { Authorization: 'Bearer ' + TOKEN } });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+}
+
+// ─── KPI Cards ────────────────────────────────────────────────────────────────
+async function loadKpis() {
+  try {
+    const { data } = await apiFetch('/api/analytics/overview');
+    document.getElementById('kpiAlumni').textContent = (data.totalAlumni || 0).toLocaleString();
+    document.getElementById('kpiCerts').textContent = (data.totalCertifications || 0).toLocaleString();
+    document.getElementById('kpiCourses').textContent = (data.totalCourses || 0).toLocaleString();
+    document.getElementById('kpiEmployers').textContent = (data.totalEmploymentEntries || 0).toLocaleString();
+    document.getElementById('kpiLicences').textContent = (data.totalLicences || 0).toLocaleString();
+  } catch(e) { console.error('KPI load failed', e); }
+}
+
+// ─── Chart 1: Skills Gap ──────────────────────────────────────────────────────
+async function loadSkillsGap() {
+  destroyChart('skillsGapChart');
+  try {
+    const { data } = await apiFetch('/api/analytics/skills-gap');
+    const items = data.certifications.slice(0, 12);
+    if (!items.length) return;
+    const colors = items.map(d =>
+      d.severity === 'critical' ? '#c92a2a' :
+      d.severity === 'significant' ? '#e67700' : '#2e7d32'
+    );
+    charts.skillsGapChart = new Chart(document.getElementById('skillsGapChart'), {
+      type: 'bar',
+      data: {
+        labels: items.map(d => d.label),
+        datasets: [{ label: 'Alumni with certification', data: items.map(d => d.count), backgroundColor: colors, borderRadius: 4 }],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              afterLabel: (ctx) => {
+                const item = items[ctx.dataIndex];
+                return 'Severity: ' + item.severity + (item.body ? '\nBody: ' + item.body : '');
+              }
+            }
+          }
+        },
+        scales: { x: { beginAtZero: true, title: { display: true, text: 'Number of alumni' } } },
+      },
+    });
+  } catch(e) { console.error('Skills gap load failed', e); }
+}
+
+// ─── Chart 2: Employment Sectors (doughnut) ───────────────────────────────────
+async function loadSectors() {
+  destroyChart('sectorsChart');
+  try {
+    const { data } = await apiFetch('/api/analytics/employment-sectors');
+    if (!data.length) return;
+    charts.sectorsChart = new Chart(document.getElementById('sectorsChart'), {
+      type: 'doughnut',
+      data: {
+        labels: data.map(d => d.label),
+        datasets: [{ data: data.map(d => d.count), backgroundColor: PALETTE, borderWidth: 2, borderColor: '#fff' }],
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.raw} alumni` } },
+        },
+        cutout: '55%',
+      },
+    });
+  } catch(e) { console.error('Sectors load failed', e); }
+}
+
+// ─── Chart 3: Job Titles (horizontal bar) ─────────────────────────────────────
+async function loadJobTitles() {
+  destroyChart('jobTitlesChart');
+  try {
+    const { data } = await apiFetch('/api/analytics/job-titles');
+    if (!data.length) return;
+    charts.jobTitlesChart = new Chart(document.getElementById('jobTitlesChart'), {
+      type: 'bar',
+      data: {
+        labels: data.map(d => d.label),
+        datasets: [{ label: 'Alumni count', data: data.map(d => d.count), backgroundColor: PALETTE[2], borderRadius: 4 }],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw} alumni` } } },
+        scales: { x: { beginAtZero: true, title: { display: true, text: 'Number of alumni' } } },
+      },
+    });
+  } catch(e) { console.error('Job titles load failed', e); }
+}
+
+// ─── Chart 4: Top Employers (bar) ─────────────────────────────────────────────
+async function loadEmployers() {
+  destroyChart('employersChart');
+  try {
+    const { data } = await apiFetch('/api/analytics/top-employers');
+    if (!data.length) return;
+    charts.employersChart = new Chart(document.getElementById('employersChart'), {
+      type: 'bar',
+      data: {
+        labels: data.map(d => d.label),
+        datasets: [{ label: 'Alumni employed', data: data.map(d => d.count), backgroundColor: PALETTE[3], borderRadius: 4 }],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw} alumni` } } },
+        scales: { x: { beginAtZero: true, title: { display: true, text: 'Number of alumni' } } },
+      },
+    });
+  } catch(e) { console.error('Employers load failed', e); }
+}
+
+// ─── Chart 5: Certification Trends (line) ─────────────────────────────────────
+async function loadTrends() {
+  destroyChart('trendsChart');
+  try {
+    const { data } = await apiFetch('/api/analytics/certification-trends');
+    if (!data.length) return;
+    charts.trendsChart = new Chart(document.getElementById('trendsChart'), {
+      type: 'line',
+      data: {
+        labels: data.map(d => d.label),
+        datasets: [{
+          label: 'Certifications earned',
+          data: data.map(d => d.count),
+          borderColor: PALETTE[0],
+          backgroundColor: PALETTE[0] + '22',
+          fill: true,
+          tension: 0.35,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+        }],
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { title: (ctx) => 'Month: ' + ctx[0].label, label: (ctx) => ` ${ctx.raw} certifications earned` } } },
+        scales: {
+          x: { title: { display: true, text: 'Month' }, ticks: { maxTicksLimit: 12 } },
+          y: { beginAtZero: true, title: { display: true, text: 'Count' } },
+        },
+      },
+    });
+  } catch(e) { console.error('Trends load failed', e); }
+}
+
+// ─── Chart 6: Geographic Distribution (bar) ───────────────────────────────────
+async function loadGeo() {
+  destroyChart('geoChart');
+  try {
+    const { data } = await apiFetch('/api/analytics/geographic-distribution');
+    if (!data.length) return;
+    const top = data.slice(0, 12);
+    charts.geoChart = new Chart(document.getElementById('geoChart'), {
+      type: 'bar',
+      data: {
+        labels: top.map(d => d.label),
+        datasets: [{ label: 'Alumni', data: top.map(d => d.count), backgroundColor: top.map((_, i) => PALETTE[i % PALETTE.length]), borderRadius: 5 }],
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw} alumni` } } },
+        scales: { x: { beginAtZero: true, title: { display: true, text: 'Number of alumni' } } },
+      },
+    });
+  } catch(e) { console.error('Geo load failed', e); }
+}
+
+// ─── Chart 7: Course Providers (radar) ────────────────────────────────────────
+async function loadCourseProviders() {
+  destroyChart('coursesChart');
+  try {
+    const { data } = await apiFetch('/api/analytics/course-providers');
+    if (!data.length) return;
+    const top = data.slice(0, 8);
+    charts.coursesChart = new Chart(document.getElementById('coursesChart'), {
+      type: 'radar',
+      data: {
+        labels: top.map(d => d.label),
+        datasets: [{
+          label: 'Usage count',
+          data: top.map(d => d.count),
+          borderColor: PALETTE[1],
+          backgroundColor: PALETTE[1] + '33',
+          pointBackgroundColor: PALETTE[1],
+          pointBorderColor: '#fff',
+          pointHoverBackgroundColor: '#fff',
+          pointHoverBorderColor: PALETTE[1],
+        }],
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw} courses` } } },
+        scales: { r: { beginAtZero: true, ticks: { font: { size: 10 } }, pointLabels: { font: { size: 11 } } } },
+      },
+    });
+  } catch(e) { console.error('Course providers load failed', e); }
+}
+
+// ─── Chart 8: Graduation Years (bar) ──────────────────────────────────────────
+async function loadGradYears() {
+  destroyChart('gradYearsChart');
+  try {
+    const { data } = await apiFetch('/api/analytics/graduation-years');
+    if (!data.length) return;
+    charts.gradYearsChart = new Chart(document.getElementById('gradYearsChart'), {
+      type: 'bar',
+      data: {
+        labels: data.map(d => d.label),
+        datasets: [{ label: 'Alumni', data: data.map(d => d.count), backgroundColor: PALETTE[4], borderRadius: 4 }],
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw} alumni from ${ctx.label}` } } },
+        scales: { y: { beginAtZero: true, title: { display: true, text: 'Number of alumni' } }, x: { title: { display: true, text: 'Graduation Year' } } },
+      },
+    });
+  } catch(e) { console.error('Grad years load failed', e); }
+}
+
+// ─── Chart 9: Programme Distribution (pie) ───────────────────────────────────
+async function loadProgrammeDistribution() {
+  destroyChart('programmeChart');
+  try {
+    const { data } = await apiFetch('/api/analytics/programme-distribution');
+    if (!data.length) return;
+    charts.programmeChart = new Chart(document.getElementById('programmeChart'), {
+      type: 'pie',
+      data: {
+        labels: data.map(d => d.label),
+        datasets: [{ data: data.map(d => d.count), backgroundColor: PALETTE, borderWidth: 2, borderColor: '#fff' }],
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.raw} alumni (${((ctx.raw / ctx.dataset.data.reduce((a,b)=>a+b,0))*100).toFixed(1)}%)` } },
+        },
+      },
+    });
+  } catch(e) { console.error('Programme distribution load failed', e); }
+}
+
+// ─── Load programme filter options ────────────────────────────────────────────
+async function loadProgrammes() {
+  try {
+    const { data } = await fetch('/api/analytics/programmes', { headers: { Authorization: 'Bearer ' + TOKEN } }).then(r=>r.json());
+    const sel = document.getElementById('programmeFilter');
+    data.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p; opt.textContent = p;
+      sel.appendChild(opt);
+    });
+  } catch(e) {}
+}
+
+// ─── Load all dashboard data ──────────────────────────────────────────────────
+async function loadDashboard() {
+  await Promise.allSettled([
+    loadKpis(),
+    loadSkillsGap(),
+    loadSectors(),
+    loadJobTitles(),
+    loadEmployers(),
+    loadTrends(),
+    loadGeo(),
+    loadCourseProviders(),
+    loadGradYears(),
+    loadProgrammeDistribution(),
+  ]);
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+(async () => {
+  await loadProgrammes();
+  await loadDashboard();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff Login — University Analytics</title>
+  <meta name="csrf-token" content="<%= typeof csrfToken !== 'undefined' ? csrfToken : '' %>" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: linear-gradient(135deg, #0f1729 0%, #1a2e55 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .login-wrap { width: 100%; max-width: 420px; padding: 1rem; }
+    .logo { text-align: center; margin-bottom: 2rem; }
+    .logo h1 { color: #fff; font-size: 1.4rem; font-weight: 700; }
+    .logo p { color: #8fa0c0; font-size: 0.85rem; margin-top: 0.3rem; }
+    .card { background: #fff; border-radius: 14px; padding: 2.5rem 2rem; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+    h2 { color: #1a2e55; font-size: 1.3rem; margin-bottom: 1.5rem; text-align: center; }
+    label { display: block; font-size: 0.85rem; font-weight: 600; color: #555; margin-bottom: 0.3rem; }
+    input { width: 100%; padding: 0.65rem 0.9rem; border: 1.5px solid #dde1ee; border-radius: 8px; font-size: 0.95rem; margin-bottom: 1.1rem; background: #f8f9fc; transition: border-color 0.2s; }
+    input:focus { outline: none; border-color: #3b5bdb; background: #fff; }
+    .btn { width: 100%; padding: 0.75rem; background: #3b5bdb; color: #fff; border: none; border-radius: 8px; font-size: 1rem; font-weight: 700; cursor: pointer; transition: background 0.2s; }
+    .btn:hover { background: #2f4ac7; }
+    .msg { padding: 0.7rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.88rem; display: none; }
+    .msg.error { background: #ffe3e3; color: #7a1c1c; border: 1px solid #f5b5b5; display: block; }
+    .msg.success { background: #d3f9d8; color: #1e5e1e; border: 1px solid #a6e7ac; display: block; }
+    .links { margin-top: 1.2rem; text-align: center; font-size: 0.85rem; color: #666; }
+    .links a { color: #3b5bdb; text-decoration: none; }
+    .links a:hover { text-decoration: underline; }
+    .divider { margin: 0.6rem 0; }
+    .domain-hint { font-size: 0.8rem; color: #888; margin-top: -0.7rem; margin-bottom: 0.9rem; }
+  </style>
+</head>
+<body>
+<div class="login-wrap">
+  <div class="logo">
+    <h1>&#127979; University Analytics</h1>
+    <p>Alumni Intelligence Dashboard</p>
+  </div>
+  <div class="card">
+    <h2>Staff Sign In</h2>
+    <div class="msg" id="msg"></div>
+    <form id="loginForm">
+      <label for="email">University Email</label>
+      <input type="email" id="email" name="email" placeholder="staff@<%= domain %>" required autocomplete="username" />
+      <label for="password">Password</label>
+      <input type="password" id="password" name="password" placeholder="••••••••" required autocomplete="current-password" />
+      <button type="submit" class="btn" id="submitBtn">Sign In</button>
+    </form>
+    <div class="links">
+      <a href="/university/forgot-password">Forgot password?</a>
+      <div class="divider">&nbsp;</div>
+      New staff member? <a href="/university/register">Request access</a>
+    </div>
+  </div>
+</div>
+<script>
+  const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('submitBtn');
+    const msg = document.getElementById('msg');
+    msg.className = 'msg';
+    msg.textContent = '';
+    btn.disabled = true;
+    btn.textContent = 'Signing in…';
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({
+          email: document.getElementById('email').value.trim(),
+          password: document.getElementById('password').value,
+        }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        // Store token and mark as university_staff session
+        localStorage.setItem('alumni_token', data.token);
+        localStorage.setItem('university_session', '1');
+        // Verify the user has the right role
+        const payload = JSON.parse(atob(data.token.split('.')[1]));
+        if (!['university_staff', 'admin', 'developer'].includes(payload.role)) {
+          msg.className = 'msg error';
+          msg.textContent = 'Access denied — this dashboard requires university staff credentials.';
+          localStorage.removeItem('alumni_token');
+          localStorage.removeItem('university_session');
+          btn.disabled = false;
+          btn.textContent = 'Sign In';
+          return;
+        }
+        window.location.href = '/university/dashboard';
+      } else {
+        msg.className = 'msg error';
+        msg.textContent = data.error || 'Login failed. Check your credentials.';
+        btn.disabled = false;
+        btn.textContent = 'Sign In';
+      }
+    } catch (err) {
+      msg.className = 'msg error';
+      msg.textContent = 'Network error. Please try again.';
+      btn.disabled = false;
+      btn.textContent = 'Sign In';
+    }
+  });
+</script>
+</body>
+</html>
